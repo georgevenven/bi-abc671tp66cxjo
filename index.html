@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Bio Index — Internal Scores</title>
+<style>
+:root {
+  --bg: #ffffff;
+  --surface: #f8fafc;
+  --fg: #111827;
+  --muted: #6b7280;
+  --faint: #cbd5e1;
+  --border: #e5e7eb;
+  --hover: #f1f5f9;
+  --accent: #1d4ed8;
+  --accent-bg: #eff6ff;
+  --best-bg: #ecfdf5;
+  --best-fg: #065f46;
+  --run-fg: #047857;
+  --run-bg: #ecfdf5;
+}
+html.dark {
+  --bg: #0f1115;
+  --surface: #161920;
+  --fg: #f3f4f6;
+  --muted: #9ca3af;
+  --faint: #374151;
+  --border: #262a34;
+  --hover: #1d222c;
+  --accent: #60a5fa;
+  --accent-bg: #172554;
+  --best-bg: #064e3b;
+  --best-fg: #a7f3d0;
+  --run-fg: #6ee7b7;
+  --run-bg: #064e3b;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px 24px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+}
+h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+.status-line {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg);
+}
+.pill.running {
+  background: var(--run-bg);
+  border-color: transparent;
+  color: var(--run-fg);
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+button, input {
+  font: inherit;
+  color: inherit;
+}
+.btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.btn:hover { background: var(--hover); }
+.btn.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 8px 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tab:hover { color: var(--fg); }
+.tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 14px 0 12px;
+}
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.search {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 13px;
+  width: 210px;
+}
+.search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th, td {
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid var(--border);
+}
+thead th:hover { color: var(--fg); }
+thead th.sorted { color: var(--fg); }
+thead th:first-child, tbody td:first-child {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+}
+thead th:first-child {
+  z-index: 3;
+  background: var(--surface);
+}
+tbody tr:hover td { background: var(--hover); }
+tbody tr:last-child td { border-bottom: 0; }
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+td.empty {
+  color: var(--faint);
+  text-align: right;
+}
+td.best {
+  font-weight: 700;
+  color: var(--best-fg);
+  background: var(--best-bg);
+}
+tbody tr:hover td.best { filter: brightness(0.97); }
+.model-name {
+  font-weight: 500;
+}
+.model-id {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-weight: 400;
+}
+.note {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.queue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  margin-top: 6px;
+}
+.card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 14px;
+  background: var(--surface);
+}
+.card h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.job-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.err {
+  padding: 20px;
+  border: 1px solid #ef4444;
+  border-radius: 6px;
+  color: #b91c1c;
+  background: #fef2f2;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="title-row">
+        <h1>Bio Index 0.1</h1>
+        <span class="meta" id="updated">Loading…</span>
+      </div>
+      <div class="status-line" id="queue-bar"></div>
+    </div>
+    <div class="controls">
+      <button class="btn active" id="btn-best" title="Highlight best value in each column">Highlight best</button>
+      <button class="btn" id="btn-theme" title="Toggle light / dark theme">Dark mode</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs"></nav>
+
+  <div class="toolbar" id="toolbar">
+    <div class="group" id="family-filters"></div>
+    <div class="group" id="head-filters"></div>
+    <div class="group">
+      <input class="search" id="search" type="search" placeholder="Filter models…">
+    </div>
+  </div>
+
+  <div id="content"></div>
+  <p class="note" id="note"></p>
+</div>
+
+<script>
+const TABS = [
+  { id: "summary", label: "Leaderboard" },
+  { id: "synature", label: "Species · Synature" },
+  { id: "beans", label: "Species · BEANS" },
+  { id: "birdset", label: "Species · BirdSet" },
+  { id: "vocal", label: "Vocal" },
+  { id: "individual", label: "Individual" },
+  { id: "detection", label: "Detection" },
+  { id: "queue", label: "Queue" },
+];
+
+const HEADS = [
+  { id: "linear", label: "Linear" },
+  { id: "attention", label: "Transformer" },
+  { id: "zero_shot", label: "Zero-shot" },
+];
+
+const state = {
+  data: null,
+  tab: "summary",
+  family: "all",     // all | songmae | baseline
+  head: "linear",    // linear | attention | zero_shot
+  search: "",
+  sortCol: "avg",
+  sortDir: -1,
+  highlightBest: true,
+};
+
+function fmt(v) {
+  return v == null || Number.isNaN(v) ? null : (v * 100).toFixed(1);
+}
+
+function isSongMAE(id) {
+  return id.startsWith("songmae");
+}
+
+function getScore(model, task, method) {
+  const k = `${model}|${task}|${method}`;
+  return state.data.scores[k] ?? null;
+}
+
+function mean(vals) {
+  const ok = vals.filter(v => v != null && !Number.isNaN(v));
+  return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
+}
+
+function legMean(model, leg, method, onlyCounted = true) {
+  const tasks = state.data.tasks.filter(t => t.leg === leg && (!onlyCounted || t.counted));
+  const byFam = {};
+  let have = 0, total = 0;
+  for (const t of tasks) {
+    const v = getScore(model, t.id, method);
+    if (v != null) {
+      (byFam[t.family] ||= []).push(v);
+      have++;
+    }
+    total++;
+  }
+  const fams = Object.values(byFam).map(mean);
+  const full = have === total && total > 0;
+  return { val: fams.length ? mean(fams) : null, have, total, full };
+}
+
+function filteredModels() {
+  const q = state.search.trim().toLowerCase();
+  return state.data.models.filter(m => {
+    if (state.family === "songmae" && !isSongMAE(m.id)) return false;
+    if (state.family === "baseline" && isSongMAE(m.id)) return false;
+    if (q && !m.name.toLowerCase().includes(q) && !m.id.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function renderHeader() {
+  const d = state.data;
+  document.getElementById("updated").textContent =
+    `Updated ${d.updated_at} · ${d.counts.models} models · ${d.counts.scores} headline scores`;
+  const q = d.queue;
+  const bar = document.getElementById("queue-bar");
+  if (!q) { bar.innerHTML = ""; return; }
+  const parts = [
+    `<span class="pill">${q.done} / ${q.total} jobs done</span>`,
+    q.running.length
+      ? `<span class="pill running">${q.running.length} running</span>`
+      : `<span class="pill">0 running</span>`,
+    `<span class="pill">${q.remaining.length} remaining</span>`,
+  ];
+  if (q.running.length) {
+    parts.push(`<span>Active: ${q.running.map(r => `<b>${r.slot}</b> ${r.job}`).join(" · ")}</span>`);
+  }
+  bar.innerHTML = parts.join("");
+}
+
+function renderTabs() {
+  const el = document.getElementById("tabs");
+  el.innerHTML = TABS.map(t =>
+    `<button class="tab ${state.tab === t.id ? "active" : ""}" data-tab="${t.id}">${t.label}</button>`
+  ).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => {
+    state.tab = b.dataset.tab;
+    state.sortCol = state.tab === "summary" ? "avg" : "mean";
+    state.sortDir = -1;
+    render();
+  });
+}
+
+function renderToolbar() {
+  const showFilters = state.tab !== "queue";
+  document.getElementById("toolbar").style.display = showFilters ? "flex" : "none";
+  if (!showFilters) return;
+
+  const fams = [["all", "All models"], ["songmae", "SongMAE"], ["baseline", "Baselines"]];
+  const fel = document.getElementById("family-filters");
+  fel.innerHTML = `<span class="label">Models:</span>` + fams.map(([id, lbl]) =>
+    `<button class="btn ${state.family === id ? "active" : ""}" data-fam="${id}">${lbl}</button>`
+  ).join("");
+  fel.querySelectorAll("button").forEach(b => b.onclick = () => { state.family = b.dataset.fam; render(); });
+
+  const showHead = ["synature", "beans", "birdset"].includes(state.tab);
+  const hel = document.getElementById("head-filters");
+  if (showHead) {
+    hel.innerHTML = `<span class="label">Species head:</span>` + HEADS.map(h =>
+      `<button class="btn ${state.head === h.id ? "active" : ""}" data-head="${h.id}">${h.label}</button>`
+    ).join("");
+    hel.querySelectorAll("button").forEach(b => b.onclick = () => { state.head = b.dataset.head; render(); });
+  } else {
+    hel.innerHTML = "";
+  }
+}
+
+function buildTable(cols, rows, noteText) {
+  // Compute best per numeric col
+  const best = {};
+  if (state.highlightBest) {
+    for (const c of cols) {
+      if (!c.num) continue;
+      let mx = -Infinity;
+      for (const r of rows) {
+        const v = r[c.key];
+        if (v != null && !Number.isNaN(v) && v > mx) mx = v;
+      }
+      if (mx > -Infinity) best[c.key] = mx;
+    }
+  }
+
+  // Sort
+  const sorted = [...rows].sort((a, b) => {
+    if (state.sortCol === "model") {
+      return state.sortDir * a.model.name.localeCompare(b.model.name);
+    }
+    const av = a[state.sortCol], bv = b[state.sortCol];
+    const aNull = av == null || Number.isNaN(av);
+    const bNull = bv == null || Number.isNaN(bv);
+    if (aNull && bNull) return a.model.name.localeCompare(b.model.name);
+    if (aNull) return 1;
+    if (bNull) return -1;
+    return state.sortDir * (av - bv);
+  });
+
+  const thead = `<tr>` + [
+    { key: "model", label: "Model" },
+    ...cols
+  ].map(c => {
+    const isSorted = state.sortCol === c.key;
+    const arrow = isSorted ? (state.sortDir < 0 ? " ▼" : " ▲") : "";
+    const title = c.title ? ` title="${c.title}"` : "";
+    return `<th class="${isSorted ? "sorted" : ""}" data-col="${c.key}"${title}>${c.label}${arrow}</th>`;
+  }).join("") + `</tr>`;
+
+  const tbody = sorted.map(r => {
+    const first = `<td><span class="model-name">${r.model.name}</span><span class="model-id">${r.model.id}</span></td>`;
+    const rest = cols.map(c => {
+      const v = r[c.key];
+      if (c.text) return `<td class="num">${v ?? "·"}</td>`;
+      const s = fmt(v);
+      if (s === null) return `<td class="empty">·</td>`;
+      const isBest = state.highlightBest && best[c.key] != null && Math.abs(v - best[c.key]) < 1e-6;
+      const suffix = r[c.key + "_partial"] ? `<span style="color:var(--muted);font-size:10px">*</span>` : "";
+      return `<td class="num${isBest ? " best" : ""}">${s}${suffix}</td>`;
+    }).join("");
+    return `<tr>${first}${rest}</tr>`;
+  }).join("");
+
+  document.getElementById("content").innerHTML =
+    `<div class="table-wrap"><table><thead>${thead}</thead><tbody>${tbody}</tbody></table></div>`;
+  document.getElementById("note").textContent = noteText || "";
+
+  document.querySelectorAll("thead th").forEach(th => th.onclick = () => {
+    const col = th.dataset.col;
+    if (state.sortCol === col) state.sortDir *= -1;
+    else { state.sortCol = col; state.sortDir = col === "model" ? 1 : -1; }
+    render();
+  });
+}
+
+function renderSummary() {
+  const models = filteredModels();
+  const cols = [
+    { key: "avg", label: "Avg (3 legs)", num: true, title: "Mean of Species (Linear), Vocal, and Individual" },
+    { key: "sp_lin", label: "Species · Lin", num: true, title: "Species leg (family mean, Linear probe)" },
+    { key: "sp_att", label: "Species · Attn", num: true, title: "Species leg (family mean, Transformer head)" },
+    { key: "sp_zs", label: "Species · ZS", num: true, title: "Species leg (Zero-shot)" },
+    { key: "vocal", label: "Vocal", num: true, title: "Vocal units leg (SimpleShot)" },
+    { key: "indiv", label: "Individual", num: true, title: "Individual ID counted leg (SimpleShot)" },
+    { key: "indiv_all", label: "Indiv · All", num: true, title: "All Individual ID tasks including within-year & bg" },
+    { key: "cov", label: "Done", text: true, title: "Completed species (linear) + vocal + individual tasks" },
+  ];
+  const rows = models.map(m => {
+    const sl = legMean(m.id, "species", "linear", true);
+    const sa = legMean(m.id, "species", "attention", true);
+    const sz = legMean(m.id, "species", "zero_shot", true);
+    const vo = legMean(m.id, "vocal", "simpleshot", true);
+    const ind = legMean(m.id, "individual", "simpleshot", true);
+    const indAll = legMean(m.id, "individual", "simpleshot", false);
+    const avg = (sl.val != null && vo.val != null && ind.val != null) ? (sl.val + vo.val + ind.val) / 3 : null;
+    return {
+      model: m,
+      avg, avg_partial: !sl.full || !vo.full || !ind.full,
+      sp_lin: sl.val, sp_lin_partial: !sl.full,
+      sp_att: sa.val, sp_att_partial: !sa.full,
+      sp_zs: sz.val, sp_zs_partial: false,
+      vocal: vo.val, vocal_partial: !vo.full,
+      indiv: ind.val, indiv_partial: !ind.full,
+      indiv_all: indAll.val, indiv_all_partial: !indAll.full,
+      cov: `${sl.have + vo.have + indAll.have}/${sl.total + vo.total + indAll.total}`,
+    };
+  });
+  buildTable(cols, rows,
+    "All values are headline cmAP × 100 (family-weighted leg means). An asterisk (*) marks a partial leg mean while remaining tasks are still running.");
+}
+
+function renderTaskTab(taskFilter, method, noteText) {
+  const tasks = state.data.tasks.filter(taskFilter);
+  const models = filteredModels();
+  const cols = [
+    { key: "mean", label: "Mean", num: true },
+    ...tasks.map(t => ({ key: t.id, label: t.short || t.name, num: true, title: `${t.name} (${t.id})` })),
+  ];
+  const rows = models.map(m => {
+    const r = { model: m };
+    const vals = [];
+    for (const t of tasks) {
+      const v = getScore(m.id, t.id, method);
+      r[t.id] = v;
+      if (v != null) vals.push(v);
+    }
+    r.mean = mean(vals);
+    r.mean_partial = vals.length > 0 && vals.length < tasks.length;
+    return r;
+  });
+  buildTable(cols, rows, noteText);
+}
+
+function renderQueue() {
+  const q = state.data.queue;
+  if (!q) {
+    document.getElementById("content").innerHTML = `<p class="note">No queue data available.</p>`;
+    return;
+  }
+  const runningHtml = q.running.length
+    ? q.running.map(r => `<li><b>${r.slot}</b>  ${r.job}  <span style="color:var(--muted)">(${r.since})</span></li>`).join("")
+    : `<li style="color:var(--muted)">None</li>`;
+  const todoHtml = q.remaining.length
+    ? q.remaining.map(j => `<li>${j}</li>`).join("")
+    : `<li style="color:var(--muted)">All jobs complete</li>`;
+  const recentHtml = q.recent_done.length
+    ? q.recent_done.map(r => `<li>${r}</li>`).join("")
+    : `<li style="color:var(--muted)">None</li>`;
+  document.getElementById("content").innerHTML = `
+    <div class="queue-grid">
+      <div class="card"><h3>Running (${q.running.length})</h3><ul class="job-list">${runningHtml}</ul></div>
+      <div class="card"><h3>Remaining (${q.remaining.length})</h3><ul class="job-list">${todoHtml}</ul></div>
+      <div class="card"><h3>Recently Finished</h3><ul class="job-list">${recentHtml}</ul></div>
+    </div>`;
+  document.getElementById("note").textContent = `Queue snapshot from george-server (${q.done}/${q.total} jobs done).`;
+}
+
+function render() {
+  if (!state.data) return;
+  renderHeader();
+  renderTabs();
+  renderToolbar();
+  if (state.tab === "summary") return renderSummary();
+  if (state.tab === "synature") return renderTaskTab(t => t.leg === "species" && t.id.startsWith("synature-"), state.head, `Synature species tasks (${state.head}, cmAP × 100).`);
+  if (state.tab === "beans") return renderTaskTab(t => t.leg === "species" && t.id.startsWith("beans-"), state.head, `BEANS species tasks (${state.head}, cmAP × 100).`);
+  if (state.tab === "birdset") return renderTaskTab(t => t.leg === "species" && t.id.startsWith("birdset-"), state.head, `BirdSet species tasks (${state.head}, cmAP × 100).`);
+  if (state.tab === "vocal") return renderTaskTab(t => t.leg === "vocal", "simpleshot", "Vocal unit classification (SimpleShot, cmAP × 100).");
+  if (state.tab === "individual") return renderTaskTab(t => t.leg === "individual", "simpleshot", "Individual ID (SimpleShot, cmAP × 100). Includes counted (across-year, bats, dogs, macaques) and reported-only (within-year & bg) tasks.");
+  if (state.tab === "detection") return renderTaskTab(t => t.leg === "detection", "detection", "Detection leg (frame AP / frame recall × 100).");
+  if (state.tab === "queue") return renderQueue();
+}
+
+document.getElementById("search").oninput = e => { state.search = e.target.value; render(); };
+document.getElementById("btn-best").onclick = e => {
+  state.highlightBest = !state.highlightBest;
+  e.target.classList.toggle("active", state.highlightBest);
+  render();
+};
+document.getElementById("btn-theme").onclick = e => {
+  const dark = document.documentElement.classList.toggle("dark");
+  e.target.textContent = dark ? "Light mode" : "Dark mode";
+  localStorage.setItem("bi-theme", dark ? "dark" : "light");
+};
+if (localStorage.getItem("bi-theme") === "dark") {
+  document.documentElement.classList.add("dark");
+  document.getElementById("btn-theme").textContent = "Light mode";
+}
+
+fetch("data.json?t=" + Date.now())
+  .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+  .then(d => { state.data = d; render(); })
+  .catch(err => {
+    document.getElementById("content").innerHTML = `<div class="err">Failed to load data.json: ${err.message}</div>`;
+  });
+</script>
+</body>
+</html>
