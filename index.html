@@ -234,19 +234,11 @@ td.best {
   background: var(--best-bg);
 }
 tbody tr:hover td.best { filter: brightness(0.97); }
-.model-btn {
-  background: none;
-  border: 0;
-  padding: 0;
-  text-align: left;
-  cursor: pointer;
-  display: block;
-  width: 100%;
+.model-cell {
+  cursor: default;
 }
-.model-btn:hover .model-name {
+.model-cell:hover .model-name {
   color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .model-name {
   font-weight: 500;
@@ -258,63 +250,39 @@ tbody tr:hover td.best { filter: brightness(0.97); }
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-weight: 400;
 }
-.modal-backdrop {
+.hover-card {
   position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
   z-index: 50;
-}
-.modal-backdrop[hidden] { display: none; }
-.modal {
+  pointer-events: none;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  max-width: 600px;
-  width: 100%;
-  padding: 20px 22px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  border-radius: 7px;
+  max-width: 480px;
+  width: max-content;
+  padding: 14px 16px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
 }
-.modal-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
-}
-.modal-head h2 {
+.hover-card[hidden] { display: none; }
+.hover-card h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 650;
 }
-.modal-meta {
-  margin-top: 4px;
+.hover-meta {
+  margin-top: 3px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.hover-bullets {
+  margin: 9px 0 0;
+  padding-left: 16px;
+  line-height: 1.5;
   font-size: 12.5px;
-  color: var(--muted);
 }
-.modal-close {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 2px 9px;
-  font-size: 16px;
-  line-height: 1.3;
-  cursor: pointer;
-  color: var(--muted);
-}
-.modal-close:hover { color: var(--fg); background: var(--hover); }
-.modal-bullets {
-  margin: 14px 0 0;
-  padding-left: 18px;
-  line-height: 1.6;
-  font-size: 13.5px;
-}
-.modal-bullets li { margin-bottom: 8px; }
-.modal-bullets li:last-child { margin-bottom: 0; }
+.hover-bullets li { margin-bottom: 5px; }
+.hover-bullets li:last-child { margin-bottom: 0; }
 .note {
   margin-top: 10px;
   font-size: 12.5px;
@@ -386,17 +354,10 @@ tbody tr:hover td.best { filter: brightness(0.97); }
   <p class="note" id="note"></p>
 </div>
 
-<div class="modal-backdrop" id="modal-backdrop" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-head">
-      <div>
-        <h2 id="modal-title"></h2>
-        <div class="modal-meta" id="modal-meta"></div>
-      </div>
-      <button class="modal-close" id="modal-close" aria-label="Close">×</button>
-    </div>
-    <ul class="modal-bullets" id="modal-bullets"></ul>
-  </div>
+<div class="hover-card" id="hover-card" hidden>
+  <h2 id="hover-title"></h2>
+  <div class="hover-meta" id="hover-meta"></div>
+  <ul class="hover-bullets" id="hover-bullets"></ul>
 </div>
 
 <script>
@@ -570,7 +531,7 @@ function buildTable(cols, rows, noteText) {
   }).join("") + `</tr>`;
 
   const tbody = sorted.map(r => {
-    const first = `<td><button class="model-btn" data-model="${r.model.id}" title="Click for model & training details"><span class="model-name">${r.model.name}</span><span class="model-id">${r.model.id}</span></button></td>`;
+    const first = `<td class="model-cell" data-model="${r.model.id}"><span class="model-name">${r.model.name}</span><span class="model-id">${r.model.id}</span></td>`;
     const rest = cols.map(c => {
       const v = r[c.key];
       if (c.text) return `<td class="num">${v ?? "·"}</td>`;
@@ -593,40 +554,44 @@ function buildTable(cols, rows, noteText) {
     else { state.sortCol = col; state.sortDir = col === "model" ? 1 : -1; }
     render();
   });
-  document.querySelectorAll("button.model-btn").forEach(b => b.onclick = () => openModelModal(b.dataset.model));
+  document.querySelectorAll("td.model-cell").forEach(td => {
+    td.onmouseenter = () => showHoverCard(td.dataset.model, td);
+    td.onmouseleave = hideHoverCard;
+  });
 }
 
-function openModelModal(id) {
+function showHoverCard(id, anchor) {
   const m = state.data.models.find(x => x.id === id);
   if (!m) return;
-  document.getElementById("modal-title").textContent = m.name;
+  const card = document.getElementById("hover-card");
+  document.getElementById("hover-title").textContent = m.name;
   const metaParts = [m.id];
   if (m.sr) metaParts.push(m.sr);
   if (m.zero_shot != null) metaParts.push(m.zero_shot ? "Zero-shot head" : "No zero-shot head");
   if (m.training_data) metaParts.push(`Data: ${m.training_data}`);
-  document.getElementById("modal-meta").textContent = metaParts.join(" · ");
+  document.getElementById("hover-meta").textContent = metaParts.join(" · ");
   const bullets = m.bullets && m.bullets.length ? m.bullets : ["No training notes recorded for this model yet."];
-  document.getElementById("modal-bullets").innerHTML = bullets.map(line => {
+  document.getElementById("hover-bullets").innerHTML = bullets.map(line => {
     const idx = line.indexOf(":");
     if (idx > 0 && idx < 28) {
       return `<li><b>${line.slice(0, idx + 1)}</b>${line.slice(idx + 1)}</li>`;
     }
     return `<li>${line}</li>`;
   }).join("");
-  document.getElementById("modal-backdrop").hidden = false;
+  card.hidden = false;
+  const rect = anchor.getBoundingClientRect();
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  let left = rect.right + 12;
+  if (left + cw > window.innerWidth - 12) left = Math.max(12, window.innerWidth - cw - 12);
+  let top = rect.top - 8;
+  if (top + ch > window.innerHeight - 12) top = Math.max(12, window.innerHeight - ch - 12);
+  card.style.left = `${left}px`;
+  card.style.top = `${top}px`;
 }
 
-function closeModelModal() {
-  document.getElementById("modal-backdrop").hidden = true;
+function hideHoverCard() {
+  document.getElementById("hover-card").hidden = true;
 }
-
-document.getElementById("modal-close").onclick = closeModelModal;
-document.getElementById("modal-backdrop").onclick = e => {
-  if (e.target.id === "modal-backdrop") closeModelModal();
-};
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") closeModelModal();
-});
 
 function renderSummary() {
   const models = filteredModels();
