@@ -330,7 +330,6 @@ tbody tr:hover td.best { filter: brightness(0.97); }
     <div>
       <div class="title-row">
         <h1>Bio Index 0.1</h1>
-        <span class="meta" id="updated">Loading…</span>
       </div>
       <div class="status-line" id="queue-bar"></div>
     </div>
@@ -351,7 +350,6 @@ tbody tr:hover td.best { filter: brightness(0.97); }
   </div>
 
   <div id="content"></div>
-  <p class="note" id="note"></p>
 </div>
 
 <div class="hover-card" id="hover-card" hidden>
@@ -435,23 +433,16 @@ function filteredModels() {
 }
 
 function renderHeader() {
-  const d = state.data;
-  document.getElementById("updated").textContent =
-    `Updated ${d.updated_at} · ${d.counts.models} models · ${d.counts.scores} headline scores`;
-  const q = d.queue;
+  const q = state.data.queue;
   const bar = document.getElementById("queue-bar");
   if (!q) { bar.innerHTML = ""; return; }
-  const parts = [
-    `<span class="pill">${q.done} / ${q.total} jobs done</span>`,
+  bar.innerHTML = [
+    `<span class="pill">${q.done} / ${q.total} done</span>`,
     q.running.length
       ? `<span class="pill running">${q.running.length} running</span>`
       : `<span class="pill">0 running</span>`,
     `<span class="pill">${q.remaining.length} remaining</span>`,
-  ];
-  if (q.running.length) {
-    parts.push(`<span>Active: ${q.running.map(r => `<b>${r.slot}</b> ${r.job}`).join(" · ")}</span>`);
-  }
-  bar.innerHTML = parts.join("");
+  ].join("");
 }
 
 function renderTabs() {
@@ -546,7 +537,6 @@ function buildTable(cols, rows, noteText) {
 
   document.getElementById("content").innerHTML =
     `<div class="table-wrap"><table><thead>${thead}</thead><tbody>${tbody}</tbody></table></div>`;
-  document.getElementById("note").textContent = noteText || "";
 
   document.querySelectorAll("thead th").forEach(th => th.onclick = () => {
     const col = th.dataset.col;
@@ -672,7 +662,6 @@ function renderQueue() {
       <div class="card"><h3>Remaining (${q.remaining.length})</h3><ul class="job-list">${todoHtml}</ul></div>
       <div class="card"><h3>Recently Finished</h3><ul class="job-list">${recentHtml}</ul></div>
     </div>`;
-  document.getElementById("note").textContent = `Queue snapshot from george-server (${q.done}/${q.total} jobs done).`;
 }
 
 function render() {
