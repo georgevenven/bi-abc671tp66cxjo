@@ -380,6 +380,7 @@ const state = {
   data: null,
   tab: "summary",
   family: "all",     // all | songmae | baseline
+  completeOnly: false,
   head: "linear",    // linear | attention | zero_shot
   search: "",
   sortCol: "avg",
@@ -422,11 +423,18 @@ function legMean(model, leg, method, onlyCounted = true) {
   return { val: fams.length ? mean(fams) : null, have, total, full };
 }
 
+function isComplete(modelId) {
+  return legMean(modelId, "species", "linear", true).full
+      && legMean(modelId, "vocal", "simpleshot", true).full
+      && legMean(modelId, "individual", "simpleshot", true).full;
+}
+
 function filteredModels() {
   const q = state.search.trim().toLowerCase();
   return state.data.models.filter(m => {
     if (state.family === "songmae" && !isSongMAE(m.id)) return false;
     if (state.family === "baseline" && isSongMAE(m.id)) return false;
+    if (state.completeOnly && !isComplete(m.id)) return false;
     if (q && !m.name.toLowerCase().includes(q) && !m.id.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -467,8 +475,9 @@ function renderToolbar() {
   const fel = document.getElementById("family-filters");
   fel.innerHTML = `<span class="label">Models:</span>` + fams.map(([id, lbl]) =>
     `<button class="btn ${state.family === id ? "active" : ""}" data-fam="${id}">${lbl}</button>`
-  ).join("");
-  fel.querySelectorAll("button").forEach(b => b.onclick = () => { state.family = b.dataset.fam; render(); });
+  ).join("") + `<button class="btn ${state.completeOnly ? "active" : ""}" id="btn-complete" title="Only show models with 100% of Species (Linear), Vocal, and Individual counted tasks">Complete only</button>`;
+  fel.querySelectorAll("button[data-fam]").forEach(b => b.onclick = () => { state.family = b.dataset.fam; render(); });
+  document.getElementById("btn-complete").onclick = () => { state.completeOnly = !state.completeOnly; render(); };
 
   const showHead = ["synature", "beans", "birdset"].includes(state.tab);
   const hel = document.getElementById("head-filters");
