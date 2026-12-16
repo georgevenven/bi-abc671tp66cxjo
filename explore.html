@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="gate-salt" content="aad8c00c335465736ba4bfa7018158da">
+<meta name="gate-iter" content="600000">
+<title>Sign in</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:#0f1115;color:#e6e8ec;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:16px}
+  form{width:100%;max-width:340px;background:#171a21;border:1px solid #272c36;border-radius:12px;padding:24px}
+  h1{font-size:20px;margin:0 0 18px;font-weight:600}
+  label{display:block;font-size:14px;color:#a8afbd;margin-bottom:6px}
+  input{width:100%;font:inherit;padding:11px 12px;color:#e6e8ec;background:#0f1115;border:1px solid #333a47;border-radius:8px}
+  input:focus{outline:2px solid #4c8dff;outline-offset:1px;border-color:#4c8dff}
+  button{width:100%;margin-top:14px;font:inherit;font-weight:600;padding:11px;border:0;border-radius:8px;background:#4c8dff;color:#fff;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default}
+  #msg{min-height:20px;margin:12px 0 0;font-size:14px;color:#a8afbd}
+  #msg.err{color:#ff7b72}
+</style>
+</head>
+<body>
+<form id="gate-form" autocomplete="on">
+  <h1>Sign in</h1>
+  <label for="gate-pw">Password</label>
+  <input id="gate-pw" name="password" type="password" autocomplete="current-password" required>
+  <button id="gate-go" type="submit">Unlock</button>
+  <p id="msg" role="status" aria-live="polite"></p>
+</form>
+<script>
+(() => {
+  "use strict";
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]').content;
+  const SALT = meta("gate-salt"), ITER = Number(meta("gate-iter"));
+  const LABELS = { enc: "bioindex-gate/v1/enc", name: "bioindex-gate/v1/name" };
+  const STORE = "gate-keys-v1";
+  const origFetch = window.fetch.bind(window);
+  const te = new TextEncoder();
+  const form = document.getElementById("gate-form"), pw = document.getElementById("gate-pw");
+  const go = document.getElementById("gate-go"), msg = document.getElementById("msg");
+
+  // The site's directory, e.g. "/some-repo/", and the page being asked for.
+  const dir = location.pathname.slice(0, location.pathname.lastIndexOf("/") + 1);
+  let page = decodeURIComponent(location.pathname.slice(dir.length));
+  if (!page) page = "index.html";
+
+  const MIME = { html: "text/html; charset=utf-8", json: "application/json", js: "text/javascript", css: "text/css",
+    txt: "text/plain; charset=utf-8", csv: "text/csv", svg: "image/svg+xml", jpg: "image/jpeg", jpeg: "image/jpeg",
+    png: "image/png", gif: "image/gif", webp: "image/webp", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg",
+    m4a: "audio/mp4", mp4: "video/mp4", woff2: "font/woff2", woff: "font/woff", ico: "image/x-icon" };
+  const mimeOf = (p) => MIME[(p.split(".").pop() || "").toLowerCase()] || "application/octet-stream";
+
+  const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+  const unhex = (s) => new Uint8Array(s.match(/../g).map((h) => parseInt(h, 16)));
+  const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+  function setMsg(text, err) { msg.textContent = text; msg.className = err ? "err" : ""; }
+  function busy(on) { pw.disabled = on; go.disabled = on; go.textContent = on ? "Working…" : "Unlock"; }
+
+  async function deriveRaw(password) {
+    const base = await crypto.subtle.importKey("raw", te.encode(password), "PBKDF2", false, ["deriveBits"]);
+    const master = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(SALT), iterations: ITER }, base, 256);
+    const hk = await crypto.subtle.importKey("raw", master, "HKDF", false, ["deriveBits"]);
+    const sub = (l) => crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: te.encode(l) }, hk, 256);
+    return { enc: new Uint8Array(await sub(LABELS.enc)), name: new Uint8Array(await sub(LABELS.name)) };
+  }
+  async function importKeys(raw) {
+    return {
+      enc: await crypto.subtle.importKey("raw", raw.enc, "AES-GCM", false, ["decrypt"]),
+      name: await crypto.subtle.importKey("raw", raw.name, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
+    };
+  }
+
+  class Missing extends Error {}
+  async function readFile(keys, rel) {
+    const sig = await crypto.subtle.sign("HMAC", keys.name, te.encode(rel));
+    const res = await origFetch(dir + "d/" + hex(sig).slice(0, 32) + ".bin", { cache: "no-cache" });
+    if (res.status === 404) throw new Missing(rel);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const blob = new Uint8Array(await res.arrayBuffer());
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: blob.slice(0, 12), additionalData: te.encode(rel) }, keys.enc, blob.slice(12));
+  }
+
+  // Map a URL (string/URL/Request) to a path inside the site, or null.
+  function relOf(input) {
+    try {
+      const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input && input.url;
+      const u = new URL(raw, document.baseURI);
+      if (u.origin !== location.origin || !u.pathname.startsWith(dir)) return null;
+      const rel = decodeURIComponent(u.pathname.slice(dir.length));
+      return rel && !rel.startsWith("d/") ? rel : null;
+    } catch { return null; }
+  }
+
+  function install(keys) {
+    window.fetch = async function (input, init) {
+      const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+      const rel = method === "GET" || method === "HEAD" ? relOf(input) : null;
+      if (rel === null) return origFetch(input, init);
+      try {
+        const data = await readFile(keys, rel);
+        return new Response(method === "HEAD" ? null : data, { status: 200, headers: { "content-type": mimeOf(rel), "content-length": String(data.byteLength) } });
+      } catch (e) {
+        if (e instanceof Missing) return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
+        throw e;
+      }
+    };
+    const cache = new Map();
+    window.siteAsset = function (p) {
+      const rel = String(p).split(/[?#]/)[0].replace(/^(\.\/|\/)+/, "");
+      if (!cache.has(rel)) {
+        const pr = readFile(keys, rel).then((d) => URL.createObjectURL(new Blob([d], { type: mimeOf(rel) })));
+        pr.catch(() => cache.delete(rel));
+        cache.set(rel, pr);
+      }
+      return cache.get(rel);
+    };
+  }
+
+  async function show(keys, html) {
+    install(keys);
+    document.open();
+    document.write(new TextDecoder().decode(html));
+    document.close();
+  }
+
+  const save = (raw) => { try { sessionStorage.setItem(STORE, JSON.stringify({ salt: SALT, iter: ITER, enc: b64(raw.enc), name: b64(raw.name) })); } catch {} };
+  const forget = () => { try { sessionStorage.removeItem(STORE); } catch {} };
+
+  async function unlock(raw, fromCache) {
+    const keys = await importKeys(raw);
+    let html;
+    try {
+      html = await readFile(keys, page);
+    } catch (e) {
+      // A wrong key hashes the page name to a different (non-existent) file, so a
+      // missing file and a failed decrypt both mean "wrong key" here.
+      if (e instanceof Missing || (e && e.name === "OperationError")) {
+        if (fromCache) forget();
+        busy(false);
+        setMsg(fromCache ? "" : "Wrong password", !fromCache);
+        if (!fromCache) pw.focus();
+        return;
+      }
+      busy(false);
+      setMsg("Could not load the page. Check your connection and try again.", true);
+      return;
+    }
+    if (!fromCache) save(raw);
+    await show(keys, html);
+  }
+
+  async function main() {
+    if (!window.crypto || !crypto.subtle) {
+      form.querySelectorAll("input,button").forEach((e) => (e.disabled = true));
+      setMsg("This page needs HTTPS (or localhost) to unlock. Open it over a secure connection.", true);
+      return;
+    }
+    try {
+      const c = JSON.parse(sessionStorage.getItem(STORE) || "null");
+      if (c && c.salt === SALT && c.iter === ITER) {
+        busy(true);
+        await unlock({ enc: unb64(c.enc), name: unb64(c.name) }, true);
+        return;
+      }
+    } catch { forget(); busy(false); }
+    pw.focus();
+  }
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!pw.value) return;
+    busy(true);
+    setMsg("Deriving key, this takes a moment…");
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      const raw = await deriveRaw(pw.value);
+      pw.value = "";
+      await unlock(raw, false);
+    } catch (e) {
+      busy(false);
+      setMsg("Something went wrong: " + (e && e.message || e), true);
+    }
+  });
+  main();
+})();
+</script>
+</body>
+</html>
